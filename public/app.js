@@ -1,42 +1,84 @@
-const form = document.getElementById('form-tarea');
-const input = document.getElementById('input-titulo');
-const lista = document.getElementById('lista-tareas');
+const formTarea = document.getElementById('form-tarea');
+const inputTitulo = document.getElementById('input-titulo');
+const selectCategoria = document.getElementById('select-categoria');
+const listaTareas = document.getElementById('lista-tareas');
+
+const formCategoria = document.getElementById('form-categoria');
+const inputCategoria = document.getElementById('input-categoria');
+
+async function cargarCategorias() {
+  const res = await fetch('/api/categorias');
+  const categorias = await res.json();
+  selectCategoria.innerHTML = '<option value="">Sin categoría</option>';
+
+  categorias.forEach((cat) => {
+    const option = document.createElement('option');
+    option.value = cat.id;
+    option.textContent = cat.nombre;
+    selectCategoria.appendChild(option);
+  });
+}
 
 async function cargarTareas() {
   const res = await fetch('/api/tareas');
   const tareas = await res.json();
-  lista.innerHTML = '';
+  listaTareas.innerHTML = '';
 
   tareas.forEach((tarea) => {
     const li = document.createElement('li');
 
+    const contenedorTexto = document.createElement('div');
     const span = document.createElement('span');
     span.textContent = tarea.titulo;
     if (tarea.completada) span.classList.add('completada');
     span.style.cursor = 'pointer';
     span.onclick = () => toggleTarea(tarea);
+    contenedorTexto.appendChild(span);
+
+    if (tarea.categoria_nombre) {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = tarea.categoria_nombre;
+      contenedorTexto.appendChild(badge);
+    }
 
     const btnEliminar = document.createElement('button');
     btnEliminar.textContent = 'Eliminar';
     btnEliminar.onclick = () => eliminarTarea(tarea.id);
 
-    li.append(span, btnEliminar);
-    lista.appendChild(li);
+    li.append(contenedorTexto, btnEliminar);
+    listaTareas.appendChild(li);
   });
 }
 
-form.onsubmit = async (e) => {
+formCategoria.onsubmit = async (e) => {
   e.preventDefault();
-  const titulo = input.value.trim();
+  const nombre = inputCategoria.value.trim();
+  if (!nombre) return;
+
+  await fetch('/api/categorias', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nombre }),
+  });
+
+  inputCategoria.value = '';
+  cargarCategorias();
+};
+
+formTarea.onsubmit = async (e) => {
+  e.preventDefault();
+  const titulo = inputTitulo.value.trim();
+  const categoria_id = selectCategoria.value || null;
   if (!titulo) return;
 
   await fetch('/api/tareas', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo }),
+    body: JSON.stringify({ titulo, categoria_id }),
   });
 
-  input.value = '';
+  inputTitulo.value = '';
   cargarTareas();
 };
 
@@ -57,4 +99,5 @@ async function eliminarTarea(id) {
   cargarTareas();
 }
 
+cargarCategorias();
 cargarTareas();
