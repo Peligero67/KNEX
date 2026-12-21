@@ -18,7 +18,9 @@ app.get('/api/curso', (req, res) => {
 
 app.get('/api/tareas', async (req, res) => {
   try {
-    const tareas = await db('tareas').select('*');
+    const tareas = await db('tareas')
+      .leftJoin('categorias', 'tareas.categoria_id', 'categorias.id')
+      .select('tareas.*', 'categorias.nombre as categoria_nombre');
     res.json(tareas);
   } catch (error) {
     res.status(500).json({ error: 'Error al obtener las tareas' });
@@ -27,11 +29,14 @@ app.get('/api/tareas', async (req, res) => {
 
 app.post('/api/tareas', async (req, res) => {
   try {
-    const { titulo } = req.body;
+    const { titulo, categoria_id } = req.body;
     if (!titulo || titulo.trim() === '') {
       return res.status(400).json({ error: 'El título es obligatorio' });
     }
-    const [id] = await db('tareas').insert({ titulo: titulo.trim() });
+    const [id] = await db('tareas').insert({
+      titulo: titulo.trim(),
+      categoria_id: categoria_id || null,
+    });
     const nuevaTarea = await db('tareas').where({ id }).first();
     res.status(201).json(nuevaTarea);
   } catch (error) {
@@ -83,6 +88,7 @@ app.post('/api/categorias', async (req, res) => {
     res.status(500).json({ error: 'Error al crear categoría' });
   }
 });
+
 
 app.listen(3000, () => {
   console.log('Servidor en http://localhost:3000');
