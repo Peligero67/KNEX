@@ -39,6 +39,28 @@ app.post('/api/tareas', async (req, res) => {
   }
 });
 
+app.put('/api/tareas/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { titulo, completada } = req.body;
+    await db('tareas').where({ id }).update({ titulo, completada });
+    const tareaActualizada = await db('tareas').where({ id }).first();
+    res.json(tareaActualizada);
+  } catch (error) {
+    res.status(500).json({ error: 'Error al actualizar la tarea' });
+  }
+});
+
+app.delete('/api/tareas/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    await db('tareas').where({ id }).del();
+    res.json({ mensaje: 'Tarea eliminada' });
+  } catch (error) {
+    res.status(500).json({ error: 'Error al eliminar la tarea' });
+  }
+});
+
 
 app.listen(3000, () => {
   console.log('Servidor en http://localhost:3000');
