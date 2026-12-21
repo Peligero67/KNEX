@@ -61,6 +61,28 @@ app.delete('/api/tareas/:id', async (req, res) => {
   }
 });
 
+app.get('/api/categorias', async (req, res) => {
+  try {
+    const categorias = await db('categorias').select('*');
+    res.json(categorias);
+  } catch (error) {
+    res.status(500).json({ error: 'Error al obtener categorías' });
+  }
+});
+
+app.post('/api/categorias', async (req, res) => {
+  try {
+    const { nombre } = req.body;
+    if (!nombre || nombre.trim() === '') {
+      return res.status(400).json({ error: 'El nombre es obligatorio' });
+    }
+    const [id] = await db('categorias').insert({ nombre: nombre.trim() });
+    const nueva = await db('categorias').where({ id }).first();
+    res.status(201).json(nueva);
+  } catch (error) {
+    res.status(500).json({ error: 'Error al crear categoría' });
+  }
+});
 
 app.listen(3000, () => {
   console.log('Servidor en http://localhost:3000');
