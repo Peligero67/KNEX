@@ -1,95 +1,114 @@
-import express from 'express';
-import cors from 'cors';
-import db from './database.js';
+const formTarea = document.getElementById('form-tarea');
+const inputTitulo = document.getElementById('input-titulo');
+const selectCategoria = document.getElementById('select-categoria');
+const filtroCategoria = document.getElementById('filtro-categoria');
+const listaTareas = document.getElementById('lista-tareas');
 
-const app = express();
+const formCategoria = document.getElementById('form-categoria');
+const inputCategoria = document.getElementById('input-categoria');
 
-app.use(cors());
-app.use(express.json());
-app.use(express.static('public'));
+async function cargarCategorias() {
+  const res = await fetch('/api/categorias');
+  const categorias = await res.json();
+  selectCategoria.innerHTML = '<option value="">Sin categoría</option>';
+  filtroCategoria.innerHTML = '<option value="">Todas</option>';
 
-app.get('/api/saludo', (req, res) => {
-  res.json({ mensaje: 'Hola desde el servidor' });
-});
+  categorias.forEach((cat) => {
+    const option = document.createElement('option');
+    option.value = cat.id;
+    option.textContent = cat.nombre;
+    selectCategoria.appendChild(option);
 
-app.get('/api/curso', (req, res) => {
-  res.json({ curso: '1º DAW', alumnos: 18 });
-});
+    const optionFiltro = document.createElement('option');
+    optionFiltro.value = cat.id;
+    optionFiltro.textContent = cat.nombre;
+    filtroCategoria.appendChild(optionFiltro);
+  });
+}
 
-app.get('/api/tareas', async (req, res) => {
-  try {
-    const tareas = await db('tareas')
-      .leftJoin('categorias', 'tareas.categoria_id', 'categorias.id')
-      .select('tareas.*', 'categorias.nombre as categoria_nombre');
-    res.json(tareas);
-  } catch (error) {
-    res.status(500).json({ error: 'Error al obtener las tareas' });
-  }
-});
+async function cargarTareas() {
+  const catId = filtroCategoria.value;
+  const url = catId ? `/api/tareas?categoria_id=${catId}` : '/api/tareas';
+  const res = await fetch(url);
+  const tareas = await res.json();
+  listaTareas.innerHTML = '';
 
-app.post('/api/tareas', async (req, res) => {
-  try {
-    const { titulo, categoria_id } = req.body;
-    if (!titulo || titulo.trim() === '') {
-      return res.status(400).json({ error: 'El título es obligatorio' });
+  tareas.forEach((tarea) => {
+    const li = document.createElement('li');
+
+    const contenedorTexto = document.createElement('div');
+    const span = document.createElement('span');
+    span.textContent = tarea.titulo;
+    if (tarea.completada) span.classList.add('completada');
+    span.style.cursor = 'pointer';
+    span.onclick = () => toggleTarea(tarea);
+    contenedorTexto.appendChild(span);
+
+    if (tarea.categoria_nombre) {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = tarea.categoria_nombre;
+      contenedorTexto.appendChild(badge);
     }
-    const [id] = await db('tareas').insert({
-      titulo: titulo.trim(),
-      categoria_id: categoria_id || null,
-    });
-    const nuevaTarea = await db('tareas').where({ id }).first();
-    res.status(201).json(nuevaTarea);
-  } catch (error) {
-    res.status(500).json({ error: 'Error al crear la tarea' });
-  }
-});
 
-app.put('/api/tareas/:id', async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { titulo, completada } = req.body;
-    await db('tareas').where({ id }).update({ titulo, completada });
-    const tareaActualizada = await db('tareas').where({ id }).first();
-    res.json(tareaActualizada);
-  } catch (error) {
-    res.status(500).json({ error: 'Error al actualizar la tarea' });
-  }
-});
+    const btnEliminar = document.createElement('button');
+    btnEliminar.textContent = 'Eliminar';
+    btnEliminar.onclick = () => eliminarTarea(tarea.id);
 
-app.delete('/api/tareas/:id', async (req, res) => {
-  try {
-    const { id } = req.params;
-    await db('tareas').where({ id }).del();
-    res.json({ mensaje: 'Tarea eliminada' });
-  } catch (error) {
-    res.status(500).json({ error: 'Error al eliminar la tarea' });
-  }
-});
+    li.append(contenedorTexto, btnEliminar);
+    listaTareas.appendChild(li);
+  });
+}
 
-app.get('/api/categorias', async (req, res) => {
-  try {
-    const categorias = await db('categorias').select('*');
-    res.json(categorias);
-  } catch (error) {
-    res.status(500).json({ error: 'Error al obtener categorías' });
-  }
-});
+formCategoria.onsubmit = async (e) => {
+  e.preventDefault();
+  const nombre = inputCategoria.value.trim();
+  if (!nombre) return;
 
-app.post('/api/categorias', async (req, res) => {
-  try {
-    const { nombre } = req.body;
-    if (!nombre || nombre.trim() === '') {
-      return res.status(400).json({ error: 'El nombre es obligatorio' });
-    }
-    const [id] = await db('categorias').insert({ nombre: nombre.trim() });
-    const nueva = await db('categorias').where({ id }).first();
-    res.status(201).json(nueva);
-  } catch (error) {
-    res.status(500).json({ error: 'Error al crear categoría' });
-  }
-});
+  await fetch('/api/categorias', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nombre }),
+  });
 
+  inputCategoria.value = '';
+  cargarCategorias();
+};
 
-app.listen(3000, () => {
-  console.log('Servidor en http://localhost:3000');
-});
+formTarea.onsubmit = async (e) => {
+  e.preventDefault();
+  const titulo = inputTitulo.value.trim();
+  const categoria_id = selectCategoria.value || null;
+  if (!titulo) return;
+
+  await fetch('/api/tareas', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ titulo, categoria_id }),
+  });
+
+  inputTitulo.value = '';
+  cargarTareas();
+};
+
+async function toggleTarea(tarea) {
+  await fetch(`/api/tareas/${tarea.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      titulo: tarea.titulo,
+      completada: !tarea.completada,
+    }),
+  });
+  cargarTareas();
+}
+
+async function eliminarTarea(id) {
+  await fetch(`/api/tareas/${id}`, { method: 'DELETE' });
+  cargarTareas();
+}
+
+filtroCategoria.onchange = () => cargarTareas();
+
+cargarCategorias();
+cargarTareas();
